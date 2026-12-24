@@ -36,13 +36,6 @@ jobs:
           COV_VER="$(python3 -c 'import coverage; print(coverage.__version__)')"
           TREE_SHA="$(git -C baseline rev-parse "${BASE_SHA}^{tree}")"
           echo "tree_sha=${TREE_SHA}" >> "$GITHUB_OUTPUT"
-          coverwhy-baseline config-hash \
-            --format go --toolchain "$GO_VER" \
-            --test-command "go test -coverprofile=base.out ./..." \
-            --config-file baseline/go.mod --config-root baseline \
-            --commit-sha "$BASE_SHA" > go_cfg.txt
-          cat go_cfg.txt
-          echo "go_config_hash=$(python3 -c 'import json; print(json.load(open("go_cfg.txt"))["config_hash"])' 2>/dev/null || grep '^config_hash=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2)" >> "$GITHUB_OUTPUT"
           GO_HASH="$(coverwhy-baseline config-hash --format go --toolchain "$GO_VER" --test-command "go test -coverprofile=base.out ./..." --config-file baseline/go.mod --config-root baseline --commit-sha "$BASE_SHA" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["config_hash"])')"
           GO_KEY="$(coverwhy-baseline config-hash --format go --toolchain "$GO_VER" --test-command "go test -coverprofile=base.out ./..." --config-file baseline/go.mod --config-root baseline --commit-sha "$BASE_SHA" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["cache_key"])')"
           PY_HASH="$(coverwhy-baseline config-hash --format coverage-py --toolchain "python${PY_VER}+coverage${COV_VER}" --test-command "coverage run --rcfile=.coverwhy.coveragerc -m pytest && coverage json --rcfile=.coverwhy.coveragerc -o base.json" --config-file baseline/.coverwhy.coveragerc --config-root baseline --commit-sha "$BASE_SHA" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["config_hash"])')"
@@ -117,9 +110,9 @@ jobs:
           set -euo pipefail
           (cd candidate && go test -coverprofile=../head.out ./...)
           (cd candidate && coverage run --rcfile=.coverwhy.coveragerc -m pytest && coverage json --rcfile=.coverwhy.coveragerc -o ../head.json)
-          coverwhy .fetched-go/base.out head.out --by-package --json > go_diff.json
+          coverwhy .fetched-go/report.out head.out --by-package --json > go_diff.json
           cat go_diff.json
           python3 -c 'import json; d=json.load(open("go_diff.json")); assert d["before"]==[1,2] and d["after"]==[2,2] and d["delta_pp"]==50.0'
-          coverwhy .fetched-py/base.json head.json --by-package --json > py_diff.json
+          coverwhy .fetched-py/report.json head.json --by-package --json > py_diff.json
           cat py_diff.json
           python3 -c 'import json; d=json.load(open("py_diff.json")); assert d["before"][0] < d["after"][0]'
